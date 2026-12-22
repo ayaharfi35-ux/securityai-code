@@ -1,0 +1,3 @@
+# OSV-Scanner Configuration
+# Analyzes lockfiles and dependency manifests:
+# requirements.txt, package.json, package-lock.json, pyproject.toml, pom.xml

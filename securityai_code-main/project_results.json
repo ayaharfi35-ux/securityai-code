@@ -1,0 +1,297 @@
+{
+  "project": "SecureCode-AI",
+  "generated_at": "2026-12-20T17:26:08.410925+00:00",
+  "summary": {
+    "overall_status": "passed",
+    "backend_tests": {
+      "status": "passed",
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "exit_code": 0
+    },
+    "frontend_build": {
+      "status": "passed",
+      "exit_code": 0,
+      "warning": "Vite reported a chunk-size advisory only"
+    },
+    "benchmark_status": "passed",
+    "validated_fix_rate": 1.0,
+    "soutenance_demo_status": "passed"
+  },
+  "benchmark": {
+    "dataset": {
+      "name": "SecureCode-AI Curated Lab Benchmark",
+      "selected_cwes": [
+        "CWE-89",
+        "CWE-78",
+        "CWE-79"
+      ],
+      "train_count": 24,
+      "test_count": 10,
+      "total_count": 34
+    },
+    "approaches": {
+      "sast_baseline": {
+        "per_cwe": {
+          "CWE-89": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "CWE-78": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "CWE-79": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        },
+        "macro_precision": 1.0,
+        "macro_recall": 1.0,
+        "macro_f1": 1.0,
+        "false_positives_on_safe": 0,
+        "safe_cases_count": 4,
+        "false_positive_rate": 0.0
+      },
+      "ml_tfidf": {
+        "per_cwe": {
+          "CWE-89": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "CWE-78": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "CWE-79": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 0,
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8
+          }
+        },
+        "macro_precision": 0.8889,
+        "macro_recall": 1.0,
+        "macro_f1": 0.9333,
+        "false_positives_on_safe": 1,
+        "safe_cases_count": 4,
+        "false_positive_rate": 0.25,
+        "engine": "TF-IDF + MultinomialNB (Pure-Python sklearn-compatible)"
+      },
+      "hybrid_sast_ml": {
+        "per_cwe": {
+          "CWE-89": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "CWE-78": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "CWE-79": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 0,
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8
+          }
+        },
+        "macro_precision": 0.8889,
+        "macro_recall": 1.0,
+        "macro_f1": 0.9333,
+        "false_positives_on_safe": 1,
+        "safe_cases_count": 4,
+        "false_positive_rate": 0.25
+      }
+    },
+    "fix_validation": {
+      "total_patches_tested": 24,
+      "validated_patches": 24,
+      "validated_fix_rate": 1.0
+    },
+    "test_case_results": [
+      {
+        "id": "TEST-JAVA-CWE89-01",
+        "title": "OWASP Benchmark Test Case: Java SQL Injection",
+        "source_dataset": "OWASP Benchmark",
+        "language": "java",
+        "expected": "CWE-89",
+        "sast_predicted": "CWE-89",
+        "ml_predicted": "CWE-89",
+        "ml_confidence": 0.7214
+      },
+      {
+        "id": "TEST-PY-CWE89-02",
+        "title": "Python Lab Test Case: SQL Injection via % Formatting",
+        "source_dataset": "Python Lab",
+        "language": "python",
+        "expected": "CWE-89",
+        "sast_predicted": "CWE-89",
+        "ml_predicted": "CWE-89",
+        "ml_confidence": 0.5343
+      },
+      {
+        "id": "TEST-JAVA-CWE78-01",
+        "title": "Juliet Java Test Case: Runtime.exec Command Injection",
+        "source_dataset": "NIST SARD / Juliet Java",
+        "language": "java",
+        "expected": "CWE-78",
+        "sast_predicted": "CWE-78",
+        "ml_predicted": "CWE-78",
+        "ml_confidence": 0.683
+      },
+      {
+        "id": "TEST-PY-CWE78-02",
+        "title": "Python Lab Test Case: Command Injection via subprocess.run",
+        "source_dataset": "Python Lab",
+        "language": "python",
+        "expected": "CWE-78",
+        "sast_predicted": "CWE-78",
+        "ml_predicted": "CWE-78",
+        "ml_confidence": 0.5014
+      },
+      {
+        "id": "TEST-JAVA-CWE79-01",
+        "title": "OWASP Benchmark Test Case: Servlet Reflected XSS",
+        "source_dataset": "OWASP Benchmark",
+        "language": "java",
+        "expected": "CWE-79",
+        "sast_predicted": "CWE-79",
+        "ml_predicted": "CWE-79",
+        "ml_confidence": 0.6192
+      },
+      {
+        "id": "TEST-PY-CWE79-02",
+        "title": "Python Lab Test Case: Unescaped HTML Response XSS",
+        "source_dataset": "Python Lab",
+        "language": "python",
+        "expected": "CWE-79",
+        "sast_predicted": "CWE-79",
+        "ml_predicted": "CWE-79",
+        "ml_confidence": 0.5107
+      },
+      {
+        "id": "TEST-JAVA-SAFE-01",
+        "title": "Juliet Java Negative Control: Safe PreparedStatement",
+        "source_dataset": "NIST SARD / Juliet Java",
+        "language": "java",
+        "expected": "SAFE",
+        "sast_predicted": "SAFE",
+        "ml_predicted": "SAFE",
+        "ml_confidence": 0.4439
+      },
+      {
+        "id": "TEST-PY-SAFE-02",
+        "title": "Python Negative Control: Safe Escaped HTML & Parameterized SQL",
+        "source_dataset": "Python Lab",
+        "language": "python",
+        "expected": "SAFE",
+        "sast_predicted": "SAFE",
+        "ml_predicted": "SAFE",
+        "ml_confidence": 0.4219
+      },
+      {
+        "id": "TEST-JAVA-SAFE-03",
+        "title": "OWASP Benchmark Negative Control: Safe Servlet Escaping",
+        "source_dataset": "OWASP Benchmark",
+        "language": "java",
+        "expected": "SAFE",
+        "sast_predicted": "SAFE",
+        "ml_predicted": "CWE-79",
+        "ml_confidence": 0.5337
+      },
+      {
+        "id": "TEST-PY-SAFE-04",
+        "title": "Python Negative Control: Safe Subprocess Arg List",
+        "source_dataset": "Python Lab",
+        "language": "python",
+        "expected": "SAFE",
+        "sast_predicted": "SAFE",
+        "ml_predicted": "SAFE",
+        "ml_confidence": 0.3935
+      }
+    ],
+    "limitations": "Metrics reflect evaluation on the curated NIST SARD / Juliet Java / OWASP Benchmark lab test split for CWE-89, CWE-78, and CWE-79. Automated scanners and small-sample ML classifiers can miss novel dataflows or produce false positives; this tool does not perform an exhaustive security audit."
+  },
+  "soutenance_demo": {
+    "mini_project_name": "samples/lab_mini_project",
+    "vulnerable_code": "\"\"\"Mini-projet de laboratoire volontairement vulnérable (CWE-89 + CWE-78) pour la soutenance SecureCode-AI.\"\"\"\n\nimport sqlite3\nimport subprocess\n\n\ndef find_user_by_name(conn: sqlite3.Connection, username: str):\n    \"\"\"CWE-89: SQL Injection via f-string query concatenation.\"\"\"\n    cursor = conn.cursor()\n    query = f\"SELECT id, username, role FROM users WHERE username = '{username}'\"\n    cursor.execute(query)\n    return cursor.fetchall()\n\n\ndef ping_host_diagnostic(hostname: str) -> str:\n    \"\"\"CWE-78: OS Command Injection via shell=True.\"\"\"\n    result = subprocess.run(\n        f\"echo checking {hostname}\",\n        shell=True,\n        capture_output=True,\n        text=True,\n        timeout=5,\n    )\n    return result.stdout.strip()\n",
+    "fixed_code": "\"\"\"Version corrigée de démonstration du mini-projet de laboratoire (CWE-89 + CWE-78 corrigés).\"\"\"\n\nimport re\nimport sqlite3\n\n_SAFE_HOST_RE = re.compile(r\"^[A-Za-z0-9.\\-]{1,64}$\")\n\n\ndef find_user_by_name(conn: sqlite3.Connection, username: str):\n    \"\"\"Correctif CWE-89: requête paramétrée avec placeholder '?'.\"\"\"\n    cursor = conn.cursor()\n    cursor.execute(\n        \"SELECT id, username, role FROM users WHERE username = ?\",\n        (username,),\n    )\n    return cursor.fetchall()\n\n\ndef ping_host_diagnostic(hostname: str) -> str:\n    \"\"\"Correctif CWE-78: validation stricte par liste blanche sans appel shell/subprocess.\"\"\"\n    if not _SAFE_HOST_RE.match(hostname):\n        raise ValueError(\"Invalid hostname format\")\n    return f\"checking {hostname}\"\n",
+    "before_fix": {
+      "detected_cwes": [
+        "CWE-78",
+        "CWE-89"
+      ],
+      "findings_count": 3,
+      "findings": [
+        {
+          "title": "[B404] Blacklist",
+          "cwe_id": "CWE-78",
+          "severity": "LOW",
+          "line_number": 4,
+          "scanner": "bandit",
+          "recommendation": "https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_imports.html#b404-import-subprocess"
+        },
+        {
+          "title": "[B608] Hardcoded Sql Expressions",
+          "cwe_id": "CWE-89",
+          "severity": "MEDIUM",
+          "line_number": 10,
+          "scanner": "bandit",
+          "recommendation": "https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html"
+        },
+        {
+          "title": "[B602] Subprocess Popen With Shell Equals True",
+          "cwe_id": "CWE-78",
+          "severity": "CRITICAL",
+          "line_number": 19,
+          "scanner": "bandit",
+          "recommendation": "https://bandit.readthedocs.io/en/1.9.4/plugins/b602_subprocess_popen_with_shell_equals_true.html"
+        }
+      ],
+      "pytest_exit_code": 1,
+      "pytest_passed": false,
+      "pytest_output": "============================= test session starts =============================\nplatform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0 -- C:\\Users\\pc\\Downloads\\securityai_code-main\\securityai_code-main\\backend\\venv\\Scripts\\python.exe\ncachedir: .pytest_cache\nrootdir: C:\\Users\\pc\\AppData\\Local\\Temp\\securecode_soutenance_exdbub66\\before\nplugins: anyio-4.16.0\ncollecting ... collected 3 items\n\ntest_service.py::test_legitimate_user_lookup PASSED                      [ 33%]\ntest_service.py::test_sql_injection_payload_blocked FAILED               [ 66%]\ntest_service.py::test_command_injection_payload_rejected FAILED          [100%]\n\n================================== FAILURES ===================================\n_____________________ test_sql_injection_payload_blocked ______________________\n\n    def test_sql_injection_payload_blocked():\n        conn = _setup_db()\n        rows = find_user_by_name(conn, \"alice' OR '1'='1\")\n>       assert rows == []\nE       AssertionError: assert [(1, 'alice',...in', 'admin')] == []\nE         \nE         Left contains 2 more items, first extra item: (1, 'alice', 'analyst')\nE         \nE         Full diff: (-: missing in left side, +: extra in left side)\nE         - []\nE         + [\nE         +     (...\nE         \nE         ...Full output truncated, use '-vv' to show\n\ntest_service.py:25: AssertionError\n___________________ test_command_injection_payload_rejected ___________________\n\n    def test_command_injection_payload_rejected():\n>       with pytest.raises(ValueError):\nE       Failed: DID NOT RAISE ValueError\n\ntest_service.py:29: Failed\n=========================== short test summary info ===========================\nFAILED test_service.py::test_sql_injection_payload_blocked - AssertionError: ...\nFAILED test_service.py::test_command_injection_payload_rejected - Failed: DID...\n========================= 2 failed, 1 passed in 1.10s ========================="
+    },
+    "after_fix": {
+      "detected_cwes": [],
+      "findings_count": 0,
+      "pytest_exit_code": 0,
+      "pytest_passed": true,
+      "pytest_output": "============================= test session starts =============================\nplatform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0 -- C:\\Users\\pc\\Downloads\\securityai_code-main\\securityai_code-main\\backend\\venv\\Scripts\\python.exe\ncachedir: .pytest_cache\nrootdir: C:\\Users\\pc\\AppData\\Local\\Temp\\securecode_soutenance_exdbub66\\after\nplugins: anyio-4.16.0\ncollecting ... collected 3 items\n\ntest_service.py::test_legitimate_user_lookup PASSED                      [ 33%]\ntest_service.py::test_sql_injection_payload_blocked PASSED               [ 66%]\ntest_service.py::test_command_injection_payload_rejected PASSED          [100%]\n\n============================== 3 passed in 0.13s =============================="
+    }
+  }
+}

@@ -1,0 +1,652 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{geometry}
+\geometry{margin=2.4cm}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!55!black,
+  urlcolor=blue!65!black,
+  citecolor=blue!55!black,
+  pdftitle={Rapport technique SecureCode-AI},
+  pdfauthor={Equipe projet SecureCode-AI}
+}
+
+\definecolor{navy}{HTML}{15324B}
+\definecolor{teal}{HTML}{138A8A}
+\definecolor{orange}{HTML}{E88B36}
+\definecolor{paleblue}{HTML}{EAF2F8}
+\definecolor{palegreen}{HTML}{E8F5F1}
+\definecolor{palered}{HTML}{FBE9E7}
+\definecolor{codebg}{HTML}{F4F6F8}
+
+\lstdefinestyle{code}{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{black!20},
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible,
+  keepspaces=true
+}
+\lstset{style=code}
+
+\tikzset{
+  layer/.style={draw=navy,rounded corners,thick,fill=paleblue,
+    minimum width=10.4cm,minimum height=0.9cm,align=center},
+  component/.style={draw=teal,rounded corners,thick,fill=palegreen,
+    minimum width=2.7cm,minimum height=0.85cm,align=center},
+  flow/.style={-{Latex[length=2.2mm]},thick,draw=navy},
+  dashedflow/.style={-{Latex[length=2.2mm]},thick,dashed,draw=teal}
+}
+
+\title{\Huge\bfseries SecureCode-AI\\[0.4em]
+  \Large Rapport technique}
+\author{Architecture, choix technologiques, sécurité et évaluation}
+\date{\today}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+SecureCode-AI est une application web défensive destinée à analyser du code
+source, détecter des vulnérabilités et secrets exposés, auditer les dépendances
+et présenter des pistes de correction. Ce rapport décrit le problème traité,
+l'architecture, le flux d'analyse, les outils et leurs justifications, les
+contrôles de sécurité et le dispositif d'évaluation du laboratoire. Les
+graphiques de couverture sont calculés à partir du jeu de données
+\texttt{ai-engine/datasets/lab\_benchmark.json}; les vues d'architecture et de
+notation reprennent les informations des fichiers Markdown du dépôt. Les
+résultats de précision, rappel et F1 ne sont pas inventés : le JSON décrit les
+cas d'évaluation, pas des résultats d'exécution.
+\end{abstract}
+
+\tableofcontents
+\clearpage
+
+\chapter{Contexte et problématique}
+
+\section{Contexte}
+Les applications modernes réunissent du code métier, des bibliothèques
+externes, des secrets de configuration et plusieurs langages. Une erreur
+d'injection, une dépendance vulnérable ou une clé publiée peut exposer des
+données et compromettre les systèmes. Les outils de sécurité produisent
+cependant des résultats hétérogènes, et leur interprétation comme la
+priorisation des corrections demandent du temps et une expertise spécialisée.
+
+\section{Problématique}
+\begin{quote}
+\textit{Comment fournir à une équipe de développement un processus reproductible
+qui analyse des fichiers source sans les exécuter, corrèle plusieurs familles
+de détection, protège les données sensibles et transforme les constats en
+corrections vérifiables et compréhensibles ?}
+\end{quote}
+
+\section{Objectifs du système}
+\begin{itemize}[leftmargin=*]
+  \item Centraliser les projets, analyses, vulnérabilités et rapports.
+  \item Accepter des fichiers source individuels et des archives ZIP en
+        appliquant des contrôles stricts avant traitement.
+  \item Combiner analyse statique, détection de secrets et audit des
+        dépendances.
+  \item Normaliser les constats pour permettre leur tri par sévérité, scanner,
+        projet et CWE.
+  \item Proposer des explications et corrections fondées sur les éléments
+        détectés, avec validation et revue humaine.
+  \item Permettre une évaluation locale reproductible du SAST et du classifieur
+        ML sur un sous-ensemble pédagogique.
+\end{itemize}
+
+\section{Périmètre et limites de lecture}
+Le rapport décrit le dépôt et les capacités annoncées dans son code et sa
+documentation. Les scanners externes Semgrep, Gitleaks et OSV-Scanner sont
+optionnels selon l'environnement; Bandit est fourni comme dépendance Python.
+Le moteur d'IA peut fonctionner en mode local avec Ollama, avec le SDK OpenAI,
+ou en mode de repli déterministe. Une suggestion générée n'est pas une preuve
+de correction : les avertissements du projet exigent une revue par un
+développeur.
+
+\chapter{Architecture générale}
+
+\section{Vue en couches}
+L'architecture documentée sépare l'interface, l'API et l'autorisation, les
+services métier, puis la persistance. Le déploiement Docker Compose regroupe le
+frontend, l'API et PostgreSQL.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.38cm]
+  \node[layer] (ui) {\textbf{Présentation}\\React 18, TypeScript, Tailwind CSS, Recharts};
+  \node[layer,below=of ui] (api) {\textbf{API et contrôle d'accès}\\FastAPI, routes REST /api/v1, JWT, validation Pydantic};
+  \node[layer,below=of api] (svc) {\textbf{Services métier}\\Scanners, upload sécurisé, IA/classifieur, génération PDF};
+  \node[layer,below=of svc] (data) {\textbf{Persistance}\\SQLAlchemy 2.0, PostgreSQL 16, migrations Alembic};
+  \draw[flow] (ui) -- (api);
+  \draw[flow] (api) -- (svc);
+  \draw[flow] (svc) -- (data);
+  \node[draw=orange,rounded corners,fill=orange!10,below=0.45cm of data,
+        minimum width=10.4cm,minimum height=0.7cm,align=center] (infra)
+        {Docker Compose : frontend, backend et PostgreSQL};
+  \draw[dashedflow] (infra) -- (data);
+\end{tikzpicture}
+\caption{Architecture logique synthétisée depuis \texttt{README.md} et
+\texttt{documentation/architecture.md}.}
+\label{fig:architecture}
+\end{figure}
+
+\section{Composants et responsabilités}
+\begin{longtable}{p{0.20\textwidth}p{0.29\textwidth}p{0.42\textwidth}}
+\toprule
+\textbf{Composant} & \textbf{Technologies} & \textbf{Responsabilité}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Composant} & \textbf{Technologies} & \textbf{Responsabilité}\\
+\midrule
+\endhead
+Interface web & React, TypeScript, Vite, Tailwind, Axios, React Router,
+Recharts & Parcours utilisateur, projets, tableaux de bord, affichage des
+résultats et appels API.\\
+API & FastAPI, Pydantic, Uvicorn & Endpoints REST, validation des données,
+authentification et orchestration applicative.\\
+Persistance & PostgreSQL, SQLAlchemy, Alembic & Stockage relationnel et
+évolution contrôlée du schéma.\\
+Analyse & Bandit, Semgrep, Gitleaks, OSV-Scanner, règles SAST du laboratoire &
+Détection Python, multi-langage, secrets, dépendances et motifs CWE.\\
+Intelligence & scikit-learn, Ollama ou OpenAI SDK & Classification CWE et
+assistance de remédiation avec repli déterministe.\\
+Rapports & ReportLab & Génération de rapports PDF structurés.\\
+Conteneurisation & Docker Compose, Nginx & Démarrage cohérent des services et
+publication du frontend.\\
+\bottomrule
+\end{longtable}
+
+\section{Modèle de données}
+Le modèle relationnel décrit dans la documentation suit les relations
+suivantes : un utilisateur possède plusieurs projets; un projet contient
+plusieurs analyses; une analyse contient plusieurs vulnérabilités et peut
+produire plusieurs rapports; une vulnérabilité peut avoir au plus une
+suggestion IA.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1.15cm and 0.9cm]
+  \node[component] (users) {users};
+  \node[component,right=of users] (projects) {projects};
+  \node[component,right=of projects] (analyses) {analyses};
+  \node[component,right=of analyses] (vulns) {vulnerabilities};
+  \node[component,below=of vulns] (suggestions) {ai\_suggestions};
+  \node[component,below=of analyses] (reports) {reports};
+  \draw[flow] (users) -- node[above,font=\scriptsize]{1:N} (projects);
+  \draw[flow] (projects) -- node[above,font=\scriptsize]{1:N} (analyses);
+  \draw[flow] (analyses) -- node[above,font=\scriptsize]{1:N} (vulns);
+  \draw[flow] (vulns) -- node[right,font=\scriptsize]{0:1} (suggestions);
+  \draw[flow] (analyses) -- node[right,font=\scriptsize]{1:N} (reports);
+\end{tikzpicture}
+\caption{Entités et cardinalités telles que décrites dans
+\texttt{documentation/architecture.md}.}
+\label{fig:entities}
+\end{figure}
+
+\chapter{Flux fonctionnel d'analyse}
+
+\section{Étapes du traitement}
+\begin{enumerate}[leftmargin=*]
+  \item L'utilisateur s'authentifie et crée ou sélectionne un projet.
+  \item Le fichier source ou l'archive est reçu par
+        \texttt{POST /api/v1/analyses/upload}.
+  \item Le backend valide le type, les signatures binaires et les limites,
+        puis extrait l'archive dans un espace temporaire contrôlé.
+  \item L'analyse est démarrée et les scanners sélectionnés sont exécutés.
+  \item Les résultats sont normalisés, les secrets sont masqués et les
+        constats sont associés à l'analyse.
+  \item Si demandé, le service IA crée une explication ou une proposition de
+        correction; le mode de repli est utilisé lorsque le fournisseur IA
+        n'est pas disponible.
+  \item L'analyse conserve un statut explicite; les échecs ou outils
+        indisponibles ne sont pas présentés comme une analyse réussie.
+  \item L'utilisateur inspecte les résultats et peut générer un rapport PDF.
+        L'espace de travail temporaire est supprimé après traitement.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.7cm]
+  \node[component,minimum width=2.7cm] (upload) {Upload};
+  \node[component,right=of upload,minimum width=2.7cm] (validate) {Validation};
+  \node[component,right=of validate,minimum width=2.7cm] (scan) {Scanners};
+  \node[component,right=of scan,minimum width=2.7cm] (normalize) {Normalisation};
+  \node[component,below=of normalize,minimum width=2.7cm] (ai) {IA / repli};
+  \node[component,left=of ai,minimum width=2.7cm] (store) {PostgreSQL};
+  \node[component,left=of store,minimum width=2.7cm] (report) {Dashboard / PDF};
+  \draw[flow] (upload) -- (validate);
+  \draw[flow] (validate) -- (scan);
+  \draw[flow] (scan) -- (normalize);
+  \draw[flow] (normalize) -- (ai);
+  \draw[flow] (ai) -- (store);
+  \draw[flow] (store) -- (report);
+\end{tikzpicture}
+\caption{Flux fonctionnel d'une analyse, d'après la documentation d'architecture.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{API principale}
+L'API est préfixée par \texttt{/api/v1}; l'interface OpenAPI est accessible
+sur \texttt{/docs}. Les groupes d'endpoints documentés couvrent :
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Authentification et profil} : inscription, connexion,
+        déconnexion, profil courant et changement de mot de passe.
+  \item \textbf{Projets} : opérations CRUD, recherche et historique d'analyses.
+  \item \textbf{Analyses} : upload, lancement, statut, disponibilité des
+        scanners et résultats.
+  \item \textbf{Vulnérabilités} : filtrage, consultation, explication et
+        proposition de correction.
+  \item \textbf{Rapports} : génération et téléchargement PDF autorisé.
+  \item \textbf{Laboratoire} : analyse de snippets, validation de fix,
+        benchmark et démonstration de soutenance.
+\end{itemize}
+
+\chapter{Outils retenus et justifications}
+
+\section{Technologies de l'application}
+\begin{longtable}{p{0.20\textwidth}p{0.27\textwidth}p{0.43\textwidth}}
+\toprule
+\textbf{Outil} & \textbf{Rôle} & \textbf{Justification dans le projet}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Outil} & \textbf{Rôle} & \textbf{Justification dans le projet}\\
+\midrule
+\endhead
+Python 3.11 & Backend & Écosystème adapté à l'orchestration de scanners,
+aux bibliothèques de sécurité et au classifieur.\\
+FastAPI & API HTTP & Framework ASGI avec validation intégrée, typage et
+génération automatique d'OpenAPI.\\
+Pydantic & Contrats API & Validation et sérialisation des entrées/sorties
+typées.\\
+SQLAlchemy + Alembic & ORM et migrations & Persistance relationnelle et
+évolution versionnée du schéma.\\
+PostgreSQL & Base de données & Stockage relationnel robuste pour utilisateurs,
+projets, analyses, vulnérabilités et rapports.\\
+React + TypeScript & Interface & Composants réutilisables et vérification
+statique des types côté client.\\
+Vite & Développement frontend & Serveur de développement et compilation
+adaptés à une SPA moderne.\\
+Tailwind CSS & Présentation & Construction de l'interface à partir de classes
+utilitaires.\\
+Axios & Client HTTP & Centralisation des appels API et des en-têtes
+d'authentification.\\
+Recharts & Visualisation & Graphiques de synthèse pour le tableau de bord.\\
+Docker Compose & Déploiement local & Lancement coordonné de PostgreSQL, de
+l'API et du frontend dans un environnement reproductible.\\
+\bottomrule
+\end{longtable}
+
+\section{Outils de sécurité}
+\begin{longtable}{p{0.18\textwidth}p{0.27\textwidth}p{0.45\textwidth}}
+\toprule
+\textbf{Outil} & \textbf{Catégorie} & \textbf{Pourquoi ce choix}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Outil} & \textbf{Catégorie} & \textbf{Pourquoi ce choix}\\
+\midrule
+\endhead
+Bandit & SAST Python & Analyse statique basée sur l'AST Python, intégrée aux
+dépendances du backend; utile pour repérer des constructions risquées dans le
+code Python.\\
+Semgrep & SAST multi-langage & Règles déclaratives et détection de motifs de
+sécurité au-delà du seul Python; permet de traiter plusieurs langages avec une
+configuration dédiée.\\
+Gitleaks & Secrets & Recherche de motifs ressemblant à des identifiants,
+jetons et clés exposés dans les fichiers analysés.\\
+OSV-Scanner & Dépendances & Associe les manifestes de dépendances aux
+vulnérabilités connues répertoriées par OSV.\\
+SAST Pattern Baseline & Règles du laboratoire & Fournit une baseline
+déterministe et explicable sur les CWE ciblés (89, 78 et 79).\\
+scikit-learn / TF-IDF & Classification ML & Représentation de texte et
+classification CWE pour comparer un signal d'apprentissage automatique aux
+règles déterministes.\\
+Ollama / OpenAI SDK & Aide à la correction & Offre un choix entre exécution
+locale et fournisseur distant; un repli déterministe existe lorsque le
+service IA n'est pas configuré ou disponible.\\
+ReportLab & Rapport PDF & Produit des rapports de sécurité téléchargeables
+directement depuis le backend.\\
+\bottomrule
+\end{longtable}
+
+\section{Pourquoi combiner plusieurs approches ?}
+Les outils ne détectent pas tous la même catégorie de risque. Bandit et
+Semgrep examinent des constructions de code; Gitleaks cherche des secrets;
+OSV-Scanner évalue les dépendances. Les règles du laboratoire fournissent une
+baseline ciblée, tandis que TF-IDF teste une approche de classification.
+L'agrégation apporte donc une couverture complémentaire, mais requiert une
+normalisation et une gestion explicite de la disponibilité de chaque scanner.
+Un outil marqué indisponible ne doit pas être interprété comme une absence de
+vulnérabilité.
+
+\chapter{Sécurité et modèle de menace}
+
+\section{Actifs et menaces considérés}
+Les principaux actifs sont les comptes utilisateurs, les fichiers source
+téléversés, les secrets présents dans ces fichiers, les résultats d'analyse,
+les suggestions IA et les rapports. Les menaces traitées par les contrôles
+documentés incluent l'accès horizontal non autorisé (IDOR), le vol de compte,
+les archives malveillantes, la fuite de secrets, l'exécution accidentelle de
+code fourni par l'utilisateur et les conteneurs trop privilégiés.
+
+\section{Contrôles de sécurité}
+\begin{longtable}{p{0.23\textwidth}p{0.34\textwidth}p{0.34\textwidth}}
+\toprule
+\textbf{Surface} & \textbf{Mesure documentée} & \textbf{Risque réduit}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Surface} & \textbf{Mesure documentée} & \textbf{Risque réduit}\\
+\midrule
+\endhead
+Mots de passe & Hachage Argon2id (time\_cost=2, memory\_cost=65536,
+parallelism=2) & Stockage de mots de passe en clair et attaques hors ligne.\\
+Sessions & JWT HS256 avec expiration, date d'émission et type de jeton vérifiés
+& Réutilisation de jetons invalides ou expirés.\\
+Autorisation & Vérification de propriété utilisateur/projet pour les
+ressources & Accès IDOR aux analyses, vulnérabilités et rapports.\\
+Upload & Liste d'extensions, vérification des signatures et rejet de fichiers
+binaires exécutables & Contenu inattendu ou fichier exécutable soumis comme
+source.\\
+Archives ZIP & Rejet des chemins absolus, lecteurs, segments \texttt{..};
+vérification de confinement du chemin extrait & ZIP Slip et écriture hors du
+répertoire temporaire.\\
+Archives ZIP & Rejet des liens symboliques; limites documentées de 2000
+fichiers et 100 Mo décompressés & Échappement par lien et consommation
+excessive de ressources.\\
+Exécution de code & Les fichiers fournis ne sont ni exécutés ni importés;
+espaces temporaires supprimés après analyse & Exécution de charge utile
+arbitraire et persistance de fichiers temporaires.\\
+Scanners conteneurisés & Options documentées : lecture seule, réseau désactivé,
+utilisateur non privilégié, capacités supprimées, limites CPU/mémoire &
+Évasion ou impact d'un scanner compromis.\\
+Secrets & Masquage avant persistance et avant construction du prompt IA &
+Exposition de credentials dans les résultats ou les prompts.\\
+IA & Validation de réponse, mode de repli et avertissement de revue humaine &
+Sortie invalide ou confiance injustifiée dans une correction générée.\\
+\bottomrule
+\end{longtable}
+
+\section{Limites et précautions opérationnelles}
+Les protections dépendent de la configuration réelle : les scanners optionnels
+doivent être installés ou rendus accessibles, et le mode de conteneurisation
+doit être activé/configuré conformément au déploiement. Une clé de signature
+JWT de production doit être forte et protégée hors du dépôt. La documentation
+recommande également de ne pas configurer de clé OpenAI si l'on souhaite
+utiliser uniquement le mode local ou le repli déterministe. Les résultats
+automatisés doivent être revus dans le contexte du logiciel analysé.
+
+\chapter{Jeu de données et visualisations}
+
+\section{Provenance et composition}
+Le fichier \texttt{ai-engine/datasets/lab\_benchmark.json} déclare un jeu
+éducatif curaté provenant de NIST SARD/Juliet Java, OWASP Benchmark et d'un
+laboratoire Python. Il contient 34 cas : 24 dans le split \texttt{train} et 10
+dans \texttt{test}. Les catégories vulnérables ciblées sont CWE-89 (injection
+SQL), CWE-78 (injection de commande) et CWE-79 (XSS). Les cas \texttt{SAFE}
+sont des contrôles négatifs, pas une vulnérabilité supplémentaire.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar,
+  bar width=13pt,
+  width=0.82\textwidth,
+  height=6cm,
+  ymin=0,ymax=10,
+  ylabel={Nombre de cas},
+  symbolic x coords={CWE-89,CWE-78,CWE-79,SAFE},
+  xtick=data,
+  nodes near coords,
+  nodes near coords align={vertical},
+  enlarge x limits=0.18,
+  legend style={at={(0.5,-0.18)},anchor=north,legend columns=2},
+  title={Cas du benchmark par catégorie et split},
+  ymajorgrids=true,
+  grid style={black!12}
+]
+\addplot[fill=teal!75] coordinates {(CWE-89,6) (CWE-78,6) (CWE-79,6) (SAFE,6)};
+\addplot[fill=orange!80] coordinates {(CWE-89,2) (CWE-78,2) (CWE-79,2) (SAFE,4)};
+\legend{Entraînement (24),Test (10)}
+\end{axis}
+\end{tikzpicture}
+\caption{Répartition calculée à partir du champ \texttt{split} et du champ
+\texttt{cwe\_id} du JSON.}
+\label{fig:benchmark-split}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar,
+  bar width=15pt,
+  width=0.82\textwidth,
+  height=5.8cm,
+  xmin=0,xmax=20,
+  xlabel={Nombre de cas},
+  symbolic y coords={python,owasp,juliet},
+  yticklabels={Python Lab,OWASP Benchmark,NIST SARD / Juliet Java},
+  ytick=data,
+  nodes near coords,
+  nodes near coords align={horizontal},
+  enlarge y limits=0.22,
+  title={Origine déclarée des cas du benchmark},
+  xmajorgrids=true,
+  grid style={black!12}
+]
+\addplot[fill=navy!75] coordinates {
+  (17,python) (7,owasp) (10,juliet)
+};
+\end{axis}
+\end{tikzpicture}
+\caption{Répartition obtenue par regroupement du champ
+\texttt{source\_dataset} : 17 cas Python Lab, 7 OWASP Benchmark et 10 Juliet.}
+\label{fig:benchmark-source}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar,
+  bar width=22pt,
+  width=0.65\textwidth,
+  height=5.5cm,
+  ymin=0,ymax=20,
+  ylabel={Nombre de cas},
+  symbolic x coords={Java,Python},
+  xtick=data,
+  nodes near coords,
+  enlarge x limits=0.35,
+  title={Répartition par langage},
+  ymajorgrids=true,
+  grid style={black!12}
+]
+\addplot[fill=teal!75] coordinates {(Java,17) (Python,17)};
+\end{axis}
+\end{tikzpicture}
+\caption{Le jeu fourni est équilibré par langage : 17 exemples Java et 17
+exemples Python.}
+\label{fig:benchmark-language}
+\end{figure}
+
+\section{Interprétation correcte des données}
+Les figures précédentes représentent la taille et la composition du benchmark,
+pas la qualité mesurée d'un détecteur. Les 10 cas de test se composent de deux
+exemples vulnérables par CWE (six au total) et de quatre contrôles sûrs. Le
+fichier de données seul ne permet pas de déduire précision, rappel, F1, taux de
+faux positifs observé ni taux de correctifs validés. Ces indicateurs doivent
+être produits par une exécution de l'évaluation, par exemple via
+\texttt{GET /api/v1/lab/evaluate}, puis reportés avec les conditions
+d'exécution et la version du code.
+
+\section{Métriques à rapporter après exécution}
+Pour chaque CWE, en notant \(TP\) les vrais positifs, \(FP\) les faux positifs
+et \(FN\) les faux négatifs :
+\[
+\mathrm{Pr\acute{e}cision}=\frac{TP}{TP+FP},\qquad
+\mathrm{Rappel}=\frac{TP}{TP+FN},\qquad
+F_1=2\cdot\frac{\mathrm{Pr\acute{e}cision}\cdot\mathrm{Rappel}}
+{\mathrm{Pr\acute{e}cision}+\mathrm{Rappel}}.
+\]
+Un rapport reproductible doit préciser le classifieur évalué (SAST baseline,
+TF-IDF ou hybride), les cas réellement évalués, le seuil de classification
+s'il existe, et les versions des dépendances. Si un dénominateur est nul, la
+convention adoptée doit être explicitée par l'implémentation d'évaluation.
+
+\chapter{Notation de sécurité et interprétation}
+
+\section{Formule documentée}
+Le score global du tableau de bord est décrit dans le README comme un score
+entre 0 et 100, calculé sur les analyses terminées :
+\[
+S=\max\left(0,\;100-\min\left(100,\;
+15C+8H+3M+1L+0.25I\right)\right),
+\]
+où \(C,H,M,L,I\) sont les nombres de constats de sévérité Critical, High,
+Medium, Low et Info. Cette formule est une pondération de priorisation; elle
+ne constitue ni une probabilité d'absence de vulnérabilité ni une certification.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar,
+  bar width=17pt,
+  width=0.82\textwidth,
+  height=5.5cm,
+  ymin=0,ymax=17,
+  ylabel={Pénalité par constat (points)},
+  symbolic x coords={Critical,High,Medium,Low,Info},
+  xtick=data,
+  nodes near coords,
+  enlarge x limits=0.16,
+  title={Poids de sévérité utilisés dans le score},
+  ymajorgrids=true,
+  grid style={black!12}
+]
+\addplot[fill=orange!85] coordinates {
+  (Critical,15) (High,8) (Medium,3) (Low,1) (Info,0.25)
+};
+\end{axis}
+\end{tikzpicture}
+\caption{Coefficients explicitement documentés dans \texttt{README.md}.}
+\label{fig:score}
+\end{figure}
+
+\chapter{Déploiement, configuration et exploitation}
+
+\section{Lancement avec Docker Compose sous Windows}
+Depuis la racine du dépôt, Docker Desktop doit être démarré puis les services
+peuvent être construits et lancés :
+\begin{lstlisting}[language=bash]
+Copy-Item .env.example .env
+docker compose up --build -d
+docker compose ps
+\end{lstlisting}
+Les points d'accès documentés sont le frontend sur
+\url{http://localhost:5173}, l'API sur \url{http://localhost:8000} et Swagger
+sur \url{http://localhost:8000/docs}. Pour arrêter les services sans supprimer
+les volumes :
+\begin{lstlisting}[language=bash]
+docker compose down
+\end{lstlisting}
+
+\section{Configuration sensible}
+Les variables principales comprennent \texttt{DATABASE\_URL},
+\texttt{JWT\_SECRET\_KEY}, \texttt{ACCESS\_TOKEN\_EXPIRE\_MINUTES},
+\texttt{FRONTEND\_URL}, \texttt{BACKEND\_URL} et, facultativement,
+\texttt{OPENAI\_API\_KEY} et \texttt{OPENAI\_MODEL}. Les secrets doivent être
+configurés via l'environnement et ne pas être ajoutés au contrôle de version.
+Pour une exposition hors poste de développement, remplacer les valeurs
+d'exemple et revoir les paramètres d'accès réseau, TLS et sauvegarde.
+
+\section{Vérification et tests}
+Le dépôt documente une suite via \texttt{scripts/run-tests.ps1}, et une
+exécution directe des tests backend et intégration :
+\begin{lstlisting}[language=bash]
+.\scripts\run-tests.ps1
+.\backend\venv\Scripts\python.exe -m pytest backend\app\tests tests\integration -v
+\end{lstlisting}
+Les résultats de test n'étant pas fournis dans les sources consultées, ce
+rapport ne déclare pas de campagne réussie. Pour joindre des résultats, il faut
+exécuter la suite dans l'environnement cible et conserver les logs, versions,
+configuration et date d'exécution.
+
+\chapter{Conclusion et pistes d'évolution}
+SecureCode-AI combine une interface web, une API protégée, une persistance
+relationnelle et plusieurs moteurs défensifs. L'intérêt technique majeur est
+la complémentarité entre détection de code, secrets et dépendances, ainsi que
+la chaîne d'upload sécurisée et la possibilité d'assister les corrections.
+Le benchmark local offre 34 cas équilibrés entre Java et Python et sépare
+entraînement et test; il constitue une base de vérification, mais son petit
+volume ne suffit pas à généraliser les performances à des dépôts de production.
+
+Les étapes d'amélioration recommandées sont :
+\begin{enumerate}[leftmargin=*]
+  \item exécuter et archiver les métriques du benchmark pour SAST, TF-IDF et
+        approche hybride;
+  \item élargir le jeu de test, inclure des versions multi-langages et prévenir
+        les fuites entre entraînement et test;
+  \item mesurer les faux positifs, faux négatifs, durée et disponibilité de
+        chaque scanner sur un corpus représentatif;
+  \item documenter la provenance/licence des corpus et maintenir leurs
+        références de version;
+  \item compléter l'exploitation par des sauvegardes, TLS, observabilité et
+        une politique de conservation des fichiers et rapports.
+\end{enumerate}
+
+\appendix
+\chapter{Sources du dépôt utilisées}
+\begin{itemize}[leftmargin=*]
+  \item \texttt{README.md} : description, architecture technologique,
+        déploiement, formule du score et tests.
+  \item \texttt{documentation/architecture.md} : couches, entités et pipeline.
+  \item \texttt{documentation/security.md} : contrôles de sécurité.
+  \item \texttt{documentation/api-documentation.md} : routes REST.
+  \item \texttt{documentation/installation.md} et
+        \texttt{documentation/user-guide.md} : exploitation et parcours.
+  \item \texttt{ai-engine/datasets/lab\_benchmark.json} : exemples et
+        métadonnées utilisés dans les graphiques de composition.
+  \item \texttt{frontend/package.json} et
+        \texttt{backend/requirements.txt} : dépendances déclarées.
+\end{itemize}
+
+\chapter{Compilation du rapport}
+Placer le fichier \texttt{rapport\_technique.tex} à la racine du projet et
+compiler deux fois afin de générer la table des matières et les références :
+\begin{lstlisting}[language=bash]
+pdflatex rapport_technique.tex
+pdflatex rapport_technique.tex
+\end{lstlisting}
+La compilation requiert une distribution LaTeX comprenant notamment
+\texttt{pgfplots}, \texttt{tikz}, \texttt{babel-french}, \texttt{listings} et
+\texttt{booktabs}. Une installation TeX Live ou MiKTeX complète est adaptée.
+
+\end{document}

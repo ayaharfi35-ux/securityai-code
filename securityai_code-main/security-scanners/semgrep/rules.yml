@@ -1,0 +1,70 @@
+rules:
+  - id: securecode-python-sql-injection
+    patterns:
+      - pattern-either:
+          - pattern: $CURSOR.execute(f"...", ...)
+          - pattern: $CURSOR.execute("..." % ..., ...)
+          - pattern: $CURSOR.execute("...".format(...), ...)
+          - pattern: $CURSOR.execute("..." + $X, ...)
+    message: Potential SQL injection via string formatting or concatenation in SQL query. Use parameterized queries instead.
+    languages: [python]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-89"
+      category: security
+      vulnerability_type: "SQL Injection"
+
+  - id: securecode-python-command-injection
+    patterns:
+      - pattern-either:
+          - pattern: subprocess.run(..., shell=True, ...)
+          - pattern: subprocess.Popen(..., shell=True, ...)
+          - pattern: subprocess.call(..., shell=True, ...)
+          - pattern: os.system(...)
+    message: Command execution with shell=True or os.system can lead to OS command injection. Pass argument lists with shell=False.
+    languages: [python]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-78"
+      category: security
+      vulnerability_type: "Command Injection"
+
+  - id: securecode-python-insecure-deserialization
+    patterns:
+      - pattern-either:
+          - pattern: pickle.loads(...)
+          - pattern: pickle.load(...)
+          - pattern: yaml.load($DATA)
+    message: Unsafe deserialization can allow arbitrary code execution. Use json or yaml.safe_load instead.
+    languages: [python]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-502"
+      category: security
+      vulnerability_type: "Insecure Deserialization"
+
+  - id: securecode-python-weak-hash
+    patterns:
+      - pattern-either:
+          - pattern: hashlib.md5(...)
+          - pattern: hashlib.sha1(...)
+    message: Weak cryptographic hash function detected. Use SHA-256/SHA-3 for integrity or Argon2/bcrypt for passwords.
+    languages: [python]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-327"
+      category: security
+      vulnerability_type: "Weak Cryptography"
+
+  - id: securecode-js-xss-innerhtml
+    patterns:
+      - pattern-either:
+          - pattern: $EL.innerHTML = $VAL
+          - pattern: dangerouslySetInnerHTML={{__html: $VAL}}
+    message: Potential Cross-Site Scripting (XSS) via unescaped HTML assignment. Sanitize input or use textContent.
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-79"
+      category: security
+      vulnerability_type: "Cross-Site Scripting (XSS)"
